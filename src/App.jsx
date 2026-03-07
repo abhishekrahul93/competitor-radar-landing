@@ -300,9 +300,11 @@ export default function LandingPage() {
           <Reveal delay={0.24}>
             <div className="hero-ctas" style={{ display: "flex", justifyContent: "center", gap: 14, marginBottom: 56 }}>
               <a href="https://competitor-radar-frontend.vercel.app" target="_blank" rel="noopener" className="cta-primary">
-                Start Free — Track 5 Competitors
+                🚀 Get Started Free
               </a>
-              <a href="#how" className="cta-ghost">See How It Works</a>
+              <a href="https://competitor-radar-frontend.vercel.app" target="_blank" rel="noopener" className="cta-ghost">
+                ▶ Try Demo
+              </a>
             </div>
           </Reveal>
 
@@ -555,20 +557,31 @@ export default function LandingPage() {
             <h2 style={{ fontSize: 38, fontWeight: 800, fontFamily: "'Syne', sans-serif", color: C.white, letterSpacing: -1, marginBottom: 16, lineHeight: 1.15 }}>
               Stop guessing.<br />Start knowing.
             </h2>
-            <p style={{ fontSize: 15, color: C.text, marginBottom: 36, lineHeight: 1.7 }}>
+            <p style={{ fontSize: 15, color: C.text, marginBottom: 32, lineHeight: 1.7 }}>
               Join founders who wake up every morning knowing exactly what their competitors changed overnight.
             </p>
+            {/* Primary CTAs */}
+            <div style={{ display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap", marginBottom: 24 }}>
+              <a href="https://competitor-radar-frontend.vercel.app" target="_blank" rel="noopener noreferrer" className="cta-primary">
+                🚀 Get Started Free
+              </a>
+              <a href="https://competitor-radar-frontend.vercel.app" target="_blank" rel="noopener noreferrer" className="cta-ghost">
+                ▶ Try Demo
+              </a>
+            </div>
+            <p style={{ fontSize: 12, color: C.muted, marginBottom: 28 }}>No credit card required · Free to explore</p>
+            {/* Email waitlist */}
             {!submitted ? (
               <div className="cta-form" style={{ display: "flex", gap: 10, maxWidth: 460, margin: "0 auto" }}>
                 <input
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  placeholder="you@startup.com"
+                  placeholder="you@startup.com — stay updated"
                   className="input-field"
                   onKeyDown={e => { if (e.key === "Enter") handleSubmit(); }}
                 />
                 <button onClick={handleSubmit} className="cta-primary" style={{ whiteSpace: "nowrap", flexShrink: 0 }}>
-                  Get Started <span>→</span>
+                  Notify Me <span>→</span>
                 </button>
               </div>
             ) : (
