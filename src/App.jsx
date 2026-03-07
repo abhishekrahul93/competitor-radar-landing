@@ -1,56 +1,106 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 
-const L = {
-  bg: "#030308",
-  surface: "rgba(255,255,255,0.02)",
-  border: "rgba(255,255,255,0.05)",
-  text: "#c8d0e0",
-  white: "#f0f2f8",
-  muted: "#5a6378",
-  indigo: "#6366f1",
+/* ── palette ────────────────────────────────────────────────── */
+const C = {
+  bg: "#06060e",
+  surface: "rgba(255,255,255,0.025)",
+  surfaceHover: "rgba(255,255,255,0.045)",
+  border: "rgba(255,255,255,0.06)",
+  borderHover: "rgba(255,255,255,0.14)",
+  text: "#9ca3b8",
+  white: "#eef0f6",
+  muted: "#525b72",
+  indigo: "#818cf8",
+  indigoBold: "#6366f1",
   cyan: "#22d3ee",
   emerald: "#34d399",
-  rose: "#f43f5e",
+  rose: "#fb7185",
   amber: "#fbbf24",
-  glow: "rgba(99,102,241,0.08)",
 };
 
-function Counter({ target, suffix = "", prefix = "" }) {
-  const [val, setVal] = useState(0);
+/* ── scroll-reveal hook ─────────────────────────────────────── */
+function useReveal(threshold = 0.15) {
   const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
   useEffect(() => {
-    const obs = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) {
-        let s = 0;
-        const iv = setInterval(() => {
-          s++;
-          const p = 1 - Math.pow(1 - s / 40, 3);
-          setVal(Math.round(target * p));
-          if (s >= 40) clearInterval(iv);
-        }, 35);
-        obs.disconnect();
-      }
-    });
-    if (ref.current) obs.observe(ref.current);
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      ([e]) => { if (e.isIntersecting) { setVisible(true); obs.disconnect(); } },
+      { threshold }
+    );
+    obs.observe(el);
     return () => obs.disconnect();
-  }, [target]);
-  return <span ref={ref}>{prefix}{val}{suffix}</span>;
+  }, [threshold]);
+  return [ref, visible];
 }
 
-function Orbs() {
+function Reveal({ children, delay = 0, y = 32, style = {}, className = "" }) {
+  const [ref, visible] = useReveal(0.12);
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 0, overflow: "hidden", pointerEvents: "none" }}>
-      <div style={{ position: "absolute", top: "-20%", left: "-10%", width: 600, height: 600, borderRadius: "50%", background: "radial-gradient(circle, rgba(99,102,241,0.07) 0%, transparent 70%)", animation: "float1 20s ease-in-out infinite" }} />
-      <div style={{ position: "absolute", bottom: "-10%", right: "-10%", width: 500, height: 500, borderRadius: "50%", background: "radial-gradient(circle, rgba(34,211,238,0.05) 0%, transparent 70%)", animation: "float2 25s ease-in-out infinite" }} />
-      <div style={{ position: "absolute", top: "40%", right: "20%", width: 300, height: 300, borderRadius: "50%", background: "radial-gradient(circle, rgba(244,63,94,0.04) 0%, transparent 70%)", animation: "float3 18s ease-in-out infinite" }} />
+    <div
+      ref={ref}
+      className={className}
+      style={{
+        ...style,
+        opacity: visible ? 1 : 0,
+        transform: visible ? "translateY(0)" : `translateY(${y}px)`,
+        transition: `opacity 0.7s cubic-bezier(0.16,1,0.3,1) ${delay}s, transform 0.7s cubic-bezier(0.16,1,0.3,1) ${delay}s`,
+        willChange: "opacity, transform",
+      }}
+    >
+      {children}
     </div>
   );
 }
 
+/* ── animated counter ───────────────────────────────────────── */
+function Counter({ target, suffix = "" }) {
+  const [val, setVal] = useState(0);
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) {
+        let f = 0;
+        const iv = setInterval(() => {
+          f++;
+          const p = 1 - Math.pow(1 - f / 36, 3);
+          setVal(Math.round(target * p));
+          if (f >= 36) clearInterval(iv);
+        }, 30);
+        obs.disconnect();
+      }
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [target]);
+  return <span ref={ref}>{val}{suffix}</span>;
+}
+
+/* ── background effects ─────────────────────────────────────── */
+function Atmosphere() {
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none", overflow: "hidden" }}>
+      {/* grain overlay */}
+      <div style={{ position: "absolute", inset: 0, opacity: 0.025, backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")", backgroundRepeat: "repeat", backgroundSize: 180 }} />
+      {/* orbs */}
+      <div style={{ position: "absolute", top: "-18%", left: "-6%", width: 640, height: 640, borderRadius: "50%", background: "radial-gradient(circle, rgba(99,102,241,0.08) 0%, transparent 65%)", animation: "drift1 22s ease-in-out infinite" }} />
+      <div style={{ position: "absolute", bottom: "-8%", right: "-8%", width: 520, height: 520, borderRadius: "50%", background: "radial-gradient(circle, rgba(34,211,238,0.06) 0%, transparent 65%)", animation: "drift2 28s ease-in-out infinite" }} />
+      <div style={{ position: "absolute", top: "45%", right: "15%", width: 260, height: 260, borderRadius: "50%", background: "radial-gradient(circle, rgba(251,113,133,0.04) 0%, transparent 65%)", animation: "drift3 19s ease-in-out infinite" }} />
+      {/* top horizon line */}
+      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(99,102,241,0.12), transparent)" }} />
+    </div>
+  );
+}
+
+/* ── main landing page ──────────────────────────────────────── */
 export default function LandingPage() {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [scrollY, setScrollY] = useState(0);
+  const [mobileMenu, setMobileMenu] = useState(false);
 
   useEffect(() => {
     const h = () => setScrollY(window.scrollY);
@@ -58,223 +108,364 @@ export default function LandingPage() {
     return () => window.removeEventListener("scroll", h);
   }, []);
 
-  const navOpacity = Math.min(scrollY / 200, 0.95);
+  const navSolid = Math.min(scrollY / 180, 1);
 
   const features = [
-    { icon: "🔍", title: "Multi-Page Scraping", desc: "Tracks homepage, pricing, careers, and docs pages. Catches every move your competitors make across their entire web presence.", color: L.indigo },
-    { icon: "⚡", title: "Smart Change Detection", desc: "13 types of changes detected with significance scoring. Pricing changes scored at 95%, content updates at 45%. No noise, only signal.", color: L.cyan },
-    { icon: "🧠", title: "AI Strategic Briefs", desc: "GPT-4 analyzes every change and writes actionable intelligence briefs. What changed, why it matters, what you should do, and threat level.", color: L.emerald },
-    { icon: "🔔", title: "Email Alerts", desc: "Get notified the moment a competitor changes their pricing, launches a new product, or starts hiring for a new team.", color: L.rose },
-    { icon: "⏰", title: "Auto-Scanning", desc: "Runs every 12 hours automatically. No manual work. Wake up to fresh competitive intelligence in your inbox every morning.", color: L.amber },
-    { icon: "📊", title: "Intelligence Dashboard", desc: "Beautiful dark-mode dashboard showing all competitors, changes, AI briefs, and threat levels at a glance. Built for speed.", color: L.indigo },
+    { icon: "🔍", title: "Multi-Page Scraping", desc: "Tracks homepage, pricing, careers, and docs. Catches every move across their entire web presence.", accent: C.indigo },
+    { icon: "⚡", title: "Smart Change Detection", desc: "13 change types with significance scoring. Pricing changes at 95%, content updates at 45%. Signal, not noise.", accent: C.cyan },
+    { icon: "🧠", title: "AI Strategic Briefs", desc: "GPT-4 analyzes every change and writes actionable briefs — what changed, why it matters, what to do next.", accent: C.emerald },
+    { icon: "🔔", title: "Instant Email Alerts", desc: "Get notified the moment a competitor changes pricing, launches a product, or starts hiring a new team.", accent: C.rose },
+    { icon: "⏰", title: "Auto-Scanning 24/7", desc: "Runs every 12 hours automatically. Wake up to fresh competitive intelligence in your inbox every morning.", accent: C.amber },
+    { icon: "📊", title: "Intelligence Dashboard", desc: "Dark-mode dashboard showing all competitors, changes, AI briefs, and threat levels at a glance.", accent: C.indigo },
   ];
 
   const changeTypes = [
-    { type: "Pricing Changed", sig: "95%", color: L.rose, example: "Pro plan: $19 → $29/mo" },
-    { type: "New Jobs Posted", sig: "82%", color: L.amber, example: "4 ML Engineer roles added" },
-    { type: "Messaging Shift", sig: "72%", color: L.cyan, example: "\"AI Content\" → \"AI Agent\"" },
-    { type: "New Enterprise Tier", sig: "88%", color: L.emerald, example: "SOC 2 badge + custom pricing" },
+    { type: "Pricing Changed", sig: "95%", color: C.rose, example: "Pro plan: $19 → $29/mo" },
+    { type: "New Jobs Posted", sig: "82%", color: C.amber, example: "4 ML Engineer roles added" },
+    { type: "Messaging Shift", sig: "72%", color: C.cyan, example: '"AI Content" → "AI Agent"' },
+    { type: "New Enterprise Tier", sig: "88%", color: C.emerald, example: "SOC 2 badge + custom pricing" },
   ];
 
+  const handleSubmit = useCallback(() => {
+    if (email.trim()) setSubmitted(true);
+  }, [email]);
+
   return (
-    <div style={{ background: L.bg, color: L.text, fontFamily: "'Outfit', system-ui, sans-serif", minHeight: "100vh", position: "relative" }}>
+    <div style={{ background: C.bg, color: C.text, fontFamily: "'DM Sans', system-ui, -apple-system, sans-serif", minHeight: "100vh", position: "relative", overflowX: "hidden" }}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=Syne:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+        html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        html { scroll-behavior: smooth; }
-        @keyframes float1 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(60px,-40px); } }
-        @keyframes float2 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-50px,30px); } }
-        @keyframes float3 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(30px,50px); } }
-        @keyframes fadeUp { from { opacity:0; transform:translateY(30px); } to { opacity:1; transform:translateY(0); } }
-        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+        body { background: ${C.bg}; overflow-x: hidden; }
+        ::selection { background: rgba(129,140,248,0.3); color: #fff; }
+        a { color: inherit; text-decoration: none; }
+        @keyframes drift1 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(50px,-35px) scale(1.05); } }
+        @keyframes drift2 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-40px,25px) scale(0.95); } }
+        @keyframes drift3 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(25px,40px); } }
+        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
         @keyframes scanline { 0% { top: -2px; } 100% { top: 100%; } }
-        .fade-up { animation: fadeUp 0.8s ease-out forwards; opacity: 0; }
-        .d1 { animation-delay: 0.1s; } .d2 { animation-delay: 0.2s; } .d3 { animation-delay: 0.3s; }
-        .d4 { animation-delay: 0.4s; }
-        .glow-btn { position: relative; overflow: hidden; }
-        .glow-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(99,102,241,0.3); }
-        .feature-card:hover { border-color: rgba(255,255,255,0.12); transform: translateY(-4px); }
-        .feature-card { transition: all 0.3s ease; }
-        a { color: ${L.indigo}; text-decoration: none; }
-        ::selection { background: rgba(99,102,241,0.3); }
+        @keyframes shimmer { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
+
+        .nav-link { color: ${C.muted}; font-size: 13px; font-weight: 500; transition: color 0.25s; position: relative; }
+        .nav-link:hover { color: ${C.white}; }
+        .nav-link::after { content: ''; position: absolute; bottom: -4px; left: 0; right: 0; height: 1px; background: ${C.indigo}; transform: scaleX(0); transition: transform 0.25s ease; }
+        .nav-link:hover::after { transform: scaleX(1); }
+
+        .cta-primary { 
+          position: relative; display: inline-flex; align-items: center; gap: 8px;
+          padding: 14px 32px; border-radius: 12px; border: none;
+          background: linear-gradient(135deg, ${C.indigoBold}, #4f46e5);
+          color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+          font-family: 'DM Sans', sans-serif; transition: all 0.3s cubic-bezier(0.16,1,0.3,1);
+          text-decoration: none; box-shadow: 0 0 0 0 rgba(99,102,241,0), 0 2px 8px rgba(0,0,0,0.3);
+        }
+        .cta-primary:hover { transform: translateY(-2px); box-shadow: 0 0 32px rgba(99,102,241,0.25), 0 8px 24px rgba(0,0,0,0.4); }
+        .cta-primary:active { transform: translateY(0); }
+
+        .cta-ghost {
+          display: inline-flex; align-items: center; gap: 8px;
+          padding: 14px 28px; border-radius: 12px;
+          border: 1px solid ${C.border}; background: transparent;
+          color: ${C.text}; font-size: 15px; font-weight: 500; cursor: pointer;
+          font-family: 'DM Sans', sans-serif; transition: all 0.3s ease; text-decoration: none;
+        }
+        .cta-ghost:hover { border-color: ${C.borderHover}; color: ${C.white}; background: rgba(255,255,255,0.02); }
+
+        .feat-card {
+          background: ${C.surface}; border: 1px solid ${C.border}; border-radius: 16px;
+          padding: 28px; cursor: default; transition: all 0.35s cubic-bezier(0.16,1,0.3,1);
+        }
+        .feat-card:hover { border-color: ${C.borderHover}; background: ${C.surfaceHover}; transform: translateY(-4px); box-shadow: 0 16px 48px rgba(0,0,0,0.2); }
+
+        .step-card {
+          display: flex; gap: 24px; padding: 28px; background: ${C.surface};
+          border: 1px solid ${C.border}; border-radius: 16px;
+          transition: all 0.35s ease;
+        }
+        .step-card:hover { border-color: ${C.borderHover}; background: ${C.surfaceHover}; }
+
+        .sig-bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,0.04); overflow: hidden; }
+        .sig-fill { height: 100%; border-radius: 3px; transition: width 1.2s cubic-bezier(0.16,1,0.3,1); }
+
+        .price-card {
+          background: ${C.surface}; border: 1px solid ${C.border}; border-radius: 18px;
+          padding: 32px; position: relative; transition: all 0.35s ease;
+        }
+        .price-card:hover { transform: translateY(-4px); box-shadow: 0 16px 48px rgba(0,0,0,0.2); }
+        .price-card.featured { background: rgba(99,102,241,0.04); border-color: rgba(99,102,241,0.25); }
+        .price-card.featured:hover { border-color: rgba(99,102,241,0.4); box-shadow: 0 16px 48px rgba(99,102,241,0.1); }
+
+        .input-field {
+          flex: 1; padding: 14px 18px; border-radius: 12px;
+          background: rgba(255,255,255,0.03); border: 1px solid ${C.border};
+          color: ${C.white}; font-size: 14px; font-family: 'DM Sans', sans-serif;
+          outline: none; transition: border-color 0.25s ease;
+        }
+        .input-field:focus { border-color: rgba(129,140,248,0.4); }
+        .input-field::placeholder { color: ${C.muted}; }
+
+        .mobile-menu-btn { display: none; background: none; border: none; color: ${C.white}; cursor: pointer; padding: 8px; }
+
+        @media (max-width: 768px) {
+          .mobile-menu-btn { display: block; }
+          .nav-links-desktop { display: none !important; }
+          .hero-h1 { font-size: 36px !important; letter-spacing: -1px !important; }
+          .hero-sub { font-size: 16px !important; }
+          .hero-ctas { flex-direction: column !important; align-items: stretch !important; }
+          .hero-ctas a, .hero-ctas button { width: 100%; text-align: center; justify-content: center; }
+          .hero-stats { gap: 24px !important; }
+          .hero-stats > div { min-width: 0; }
+          .grid-3 { grid-template-columns: 1fr !important; }
+          .grid-2 { grid-template-columns: 1fr !important; }
+          .section-h2 { font-size: 28px !important; }
+          .step-card { flex-direction: column; gap: 16px; }
+          .step-num { width: auto !important; }
+          .dash-grid-4 { grid-template-columns: repeat(2, 1fr) !important; }
+          .dash-grid-2 { grid-template-columns: 1fr !important; }
+          .footer-inner { flex-direction: column; gap: 12px; text-align: center; }
+          .cta-form { flex-direction: column !important; }
+          .mobile-menu-overlay { display: flex !important; }
+        }
       `}</style>
 
-      <Orbs />
+      <Atmosphere />
 
+      {/* ── NAV ────────────────────────────────────────────────── */}
       <nav style={{
-        position: "fixed", top: 0, left: 0, right: 0, zIndex: 50, padding: "14px 0",
-        background: `rgba(3,3,8,${navOpacity})`,
-        backdropFilter: navOpacity > 0.1 ? "blur(20px)" : "none",
-        borderBottom: navOpacity > 0.3 ? `1px solid ${L.border}` : "1px solid transparent",
-        transition: "all 0.3s",
+        position: "fixed", top: 0, left: 0, right: 0, zIndex: 100, padding: "14px 0",
+        background: `rgba(6,6,14,${navSolid * 0.92})`,
+        backdropFilter: navSolid > 0.1 ? "blur(24px) saturate(1.2)" : "none",
+        borderBottom: `1px solid rgba(255,255,255,${navSolid * 0.06})`,
+        transition: "all 0.35s ease",
       }}>
-        <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ width: 32, height: 32, borderRadius: 8, background: `linear-gradient(135deg, ${L.indigo}, ${L.cyan})`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>🎯</div>
-            <span style={{ fontSize: 16, fontWeight: 800, color: L.white }}>Competitor<span style={{ color: L.indigo }}>Radar</span></span>
-          </div>
-          <div style={{ display: "flex", gap: 28, alignItems: "center" }}>
-            <a href="#features" style={{ fontSize: 13, color: L.muted, fontWeight: 500 }}>Features</a>
-            <a href="#how" style={{ fontSize: 13, color: L.muted, fontWeight: 500 }}>How It Works</a>
-            <a href="#pricing" style={{ fontSize: 13, color: L.muted, fontWeight: 500 }}>Pricing</a>
-            <a href="https://competitor-radar-frontend.vercel.app" target="_blank" rel="noopener"
-              style={{ padding: "8px 20px", borderRadius: 8, background: L.indigo, color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer", textDecoration: "none" }}>
-              Launch App →
+        <div style={{ maxWidth: 1120, margin: "0 auto", padding: "0 24px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <a href="#" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
+            <div style={{ width: 34, height: 34, borderRadius: 10, background: `linear-gradient(135deg, ${C.indigoBold}, ${C.cyan})`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, boxShadow: "0 2px 12px rgba(99,102,241,0.25)" }}>🎯</div>
+            <span style={{ fontSize: 17, fontWeight: 800, fontFamily: "'Syne', sans-serif", color: C.white }}>Competitor<span style={{ color: C.indigo }}>Radar</span></span>
+          </a>
+          <div className="nav-links-desktop" style={{ display: "flex", gap: 32, alignItems: "center" }}>
+            <a href="#features" className="nav-link">Features</a>
+            <a href="#how" className="nav-link">How It Works</a>
+            <a href="#pricing" className="nav-link">Pricing</a>
+            <a href="https://competitor-radar-frontend.vercel.app" target="_blank" rel="noopener" className="cta-primary" style={{ padding: "9px 22px", fontSize: 13, borderRadius: 9 }}>
+              Launch App <span style={{ fontSize: 14 }}>→</span>
             </a>
           </div>
+          <button className="mobile-menu-btn" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle menu">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d={mobileMenu ? "M6 6l12 12M6 18L18 6" : "M4 7h16M4 12h16M4 17h16"} /></svg>
+          </button>
         </div>
+        {/* Mobile menu */}
+        {mobileMenu && (
+          <div className="mobile-menu-overlay" style={{ display: "flex", flexDirection: "column", gap: 4, padding: "12px 24px 20px", background: "rgba(6,6,14,0.97)", borderTop: `1px solid ${C.border}` }}>
+            {[["Features", "#features"], ["How It Works", "#how"], ["Pricing", "#pricing"]].map(([label, href]) => (
+              <a key={label} href={href} onClick={() => setMobileMenu(false)}
+                style={{ padding: "12px 0", fontSize: 15, color: C.text, fontWeight: 500, borderBottom: `1px solid ${C.border}` }}>{label}</a>
+            ))}
+            <a href="https://competitor-radar-frontend.vercel.app" target="_blank" rel="noopener" className="cta-primary"
+              style={{ marginTop: 8, textAlign: "center", justifyContent: "center" }}>Launch App →</a>
+          </div>
+        )}
       </nav>
 
+      {/* ── HERO ───────────────────────────────────────────────── */}
       <section style={{ paddingTop: 160, paddingBottom: 100, textAlign: "center", position: "relative", zIndex: 1 }}>
-        <div style={{ maxWidth: 800, margin: "0 auto", padding: "0 24px" }}>
-          <div className="fade-up" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 16px", borderRadius: 30, background: L.glow, border: `1px solid rgba(99,102,241,0.15)`, marginBottom: 28 }}>
-            <span style={{ width: 6, height: 6, borderRadius: "50%", background: L.emerald, animation: "pulse 2s infinite" }} />
-            <span style={{ fontSize: 12, fontWeight: 600, color: L.indigo, fontFamily: "'JetBrains Mono', monospace", letterSpacing: 0.5 }}>NOW LIVE ON PRODUCT HUNT</span>
-          </div>
-
-          <h1 className="fade-up d1" style={{ fontSize: 58, fontWeight: 900, color: L.white, lineHeight: 1.1, letterSpacing: -2, marginBottom: 20 }}>
-            Know what your<br />competitors do<br />
-            <span style={{ background: `linear-gradient(135deg, ${L.indigo}, ${L.cyan})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>before they announce it</span>
-          </h1>
-
-          <p className="fade-up d2" style={{ fontSize: 18, color: L.muted, lineHeight: 1.7, maxWidth: 560, margin: "0 auto 36px" }}>
-            AI-powered competitive intelligence that scrapes competitor websites, detects changes, and writes strategic briefs while you sleep.
-          </p>
-
-          <div className="fade-up d3" style={{ display: "flex", justifyContent: "center", gap: 14, marginBottom: 48 }}>
-            <a href="https://competitor-radar-frontend.vercel.app" target="_blank" rel="noopener" className="glow-btn"
-              style={{ padding: "14px 32px", borderRadius: 10, background: `linear-gradient(135deg, ${L.indigo}, #4f46e5)`, color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", textDecoration: "none", transition: "all 0.3s", position: "relative", zIndex: 1 }}>
-              Start Free — Track 5 Competitors
-            </a>
-            <a href="#how" style={{ padding: "14px 28px", borderRadius: 10, border: `1px solid ${L.border}`, color: L.text, fontSize: 15, fontWeight: 500, cursor: "pointer", textDecoration: "none" }}>
-              See How It Works
-            </a>
-          </div>
-
-          <div className="fade-up d4" style={{ display: "flex", justifyContent: "center", gap: 48 }}>
-            {[
-              { n: 13, s: "", l: "Change Types Detected" },
-              { n: 12, s: "h", l: "Auto-Scan Interval" },
-              { n: 4, s: "", l: "Pages Per Competitor" },
-            ].map((s, i) => (
-              <div key={i} style={{ textAlign: "center" }}>
-                <div style={{ fontSize: 32, fontWeight: 800, color: L.white, fontFamily: "'JetBrains Mono', monospace" }}><Counter target={s.n} suffix={s.s} /></div>
-                <div style={{ fontSize: 11, color: L.muted, fontWeight: 500, letterSpacing: 1, textTransform: "uppercase", marginTop: 4 }}>{s.l}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section style={{ padding: "0 24px 100px", position: "relative", zIndex: 1 }}>
-        <div style={{ maxWidth: 900, margin: "0 auto", borderRadius: 16, border: `1px solid ${L.border}`, background: "rgba(8,8,26,0.8)", padding: 3, position: "relative", overflow: "hidden" }}>
-          <div style={{ position: "absolute", left: 0, right: 0, height: 1, background: `linear-gradient(90deg, transparent, ${L.indigo}, transparent)`, animation: "scanline 4s linear infinite", zIndex: 2, opacity: 0.3 }} />
-          <div style={{ borderRadius: 14, overflow: "hidden", background: "#08081a", padding: "20px 24px" }}>
-            <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-              <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#ff5f57" }} />
-              <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#febc2e" }} />
-              <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#28c840" }} />
-              <span style={{ fontSize: 11, color: L.muted, marginLeft: 8, fontFamily: "'JetBrains Mono', monospace" }}>competitor-radar-frontend.vercel.app</span>
+        <div style={{ maxWidth: 820, margin: "0 auto", padding: "0 24px" }}>
+          <Reveal delay={0}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 18px", borderRadius: 30, background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.12)", marginBottom: 32 }}>
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: C.emerald, animation: "pulse 2s infinite" }} />
+              <span style={{ fontSize: 11, fontWeight: 600, color: C.indigo, fontFamily: "'JetBrains Mono', monospace", letterSpacing: 1 }}>LIVE — TRACK COMPETITORS NOW</span>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, marginBottom: 16 }}>
+          </Reveal>
+
+          <Reveal delay={0.08}>
+            <h1 className="hero-h1" style={{
+              fontSize: 60, fontWeight: 800, fontFamily: "'Syne', sans-serif",
+              color: C.white, lineHeight: 1.08, letterSpacing: -2.5, marginBottom: 22,
+            }}>
+              Know what competitors do{" "}
+              <span style={{
+                background: `linear-gradient(135deg, ${C.indigo}, ${C.cyan})`,
+                WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
+              }}>before they announce it</span>
+            </h1>
+          </Reveal>
+
+          <Reveal delay={0.16}>
+            <p className="hero-sub" style={{ fontSize: 18, color: C.text, lineHeight: 1.7, maxWidth: 540, margin: "0 auto 40px" }}>
+              AI-powered competitive intelligence that scrapes competitor websites, detects changes, and writes strategic briefs — while you sleep.
+            </p>
+          </Reveal>
+
+          <Reveal delay={0.24}>
+            <div className="hero-ctas" style={{ display: "flex", justifyContent: "center", gap: 14, marginBottom: 56 }}>
+              <a href="https://competitor-radar-frontend.vercel.app" target="_blank" rel="noopener" className="cta-primary">
+                Start Free — Track 5 Competitors
+              </a>
+              <a href="#how" className="cta-ghost">See How It Works</a>
+            </div>
+          </Reveal>
+
+          <Reveal delay={0.32}>
+            <div className="hero-stats" style={{ display: "flex", justifyContent: "center", gap: 56 }}>
               {[
-                { l: "TRACKING", v: "4", c: L.indigo },
-                { l: "CHANGES", v: "9", c: L.rose },
-                { l: "AI BRIEFS", v: "5", c: L.emerald },
-                { l: "HIGH PRIORITY", v: "3", c: L.amber },
+                { n: 13, s: "", l: "Change Types" },
+                { n: 12, s: "h", l: "Scan Interval" },
+                { n: 4, s: "", l: "Pages / Competitor" },
               ].map((s, i) => (
-                <div key={i} style={{ background: "rgba(255,255,255,0.02)", border: `1px solid ${L.border}`, borderRadius: 10, padding: "12px 8px", textAlign: "center" }}>
-                  <div style={{ fontSize: 8, fontWeight: 700, color: L.muted, letterSpacing: 2, fontFamily: "'JetBrains Mono', monospace" }}>{s.l}</div>
-                  <div style={{ fontSize: 26, fontWeight: 800, color: s.c, marginTop: 2 }}>{s.v}</div>
+                <div key={i} style={{ textAlign: "center" }}>
+                  <div style={{ fontSize: 34, fontWeight: 700, color: C.white, fontFamily: "'JetBrains Mono', monospace" }}>
+                    <Counter target={s.n} suffix={s.s} />
+                  </div>
+                  <div style={{ fontSize: 10, color: C.muted, fontWeight: 600, letterSpacing: 1.5, textTransform: "uppercase", marginTop: 6 }}>{s.l}</div>
                 </div>
               ))}
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <div style={{ background: "rgba(255,255,255,0.02)", border: `1px solid ${L.border}`, borderRadius: 10, padding: 14 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: L.white, marginBottom: 10 }}>Recent Changes</div>
-                {changeTypes.map((c, i) => (
-                  <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 0", borderBottom: `1px solid ${L.border}` }}>
-                    <div style={{ width: 5, height: 5, borderRadius: "50%", background: c.color, flexShrink: 0 }} />
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 11, color: "#cbd5e1" }}>{c.example}</div>
-                      <div style={{ fontSize: 9, color: L.muted }}>{c.type} · {c.sig}</div>
-                    </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ── DASHBOARD PREVIEW ──────────────────────────────────── */}
+      <Reveal y={40}>
+        <section style={{ padding: "0 24px 110px", position: "relative", zIndex: 1 }}>
+          <div style={{
+            maxWidth: 920, margin: "0 auto", borderRadius: 18,
+            border: `1px solid ${C.border}`,
+            background: "rgba(8,8,22,0.85)", padding: 3, position: "relative", overflow: "hidden",
+            boxShadow: "0 24px 80px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.03) inset",
+          }}>
+            <div style={{ position: "absolute", left: 0, right: 0, height: 1, background: `linear-gradient(90deg, transparent, ${C.indigo}, transparent)`, animation: "scanline 5s linear infinite", zIndex: 2, opacity: 0.25 }} />
+            <div style={{ borderRadius: 15, overflow: "hidden", background: "#0a0a1e", padding: "22px 26px" }}>
+              {/* browser chrome */}
+              <div style={{ display: "flex", gap: 8, marginBottom: 18, alignItems: "center" }}>
+                <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#ff5f57" }} />
+                <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#febc2e" }} />
+                <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#28c840" }} />
+                <span style={{ fontSize: 11, color: C.muted, marginLeft: 10, fontFamily: "'JetBrains Mono', monospace" }}>competitor-radar-frontend.vercel.app</span>
+              </div>
+              {/* stat cards */}
+              <div className="dash-grid-4" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, marginBottom: 14 }}>
+                {[
+                  { l: "TRACKING", v: "4", c: C.indigo },
+                  { l: "CHANGES", v: "9", c: C.rose },
+                  { l: "AI BRIEFS", v: "5", c: C.emerald },
+                  { l: "HIGH PRIORITY", v: "3", c: C.amber },
+                ].map((s, i) => (
+                  <div key={i} style={{ background: "rgba(255,255,255,0.02)", border: `1px solid ${C.border}`, borderRadius: 12, padding: "14px 10px", textAlign: "center" }}>
+                    <div style={{ fontSize: 8, fontWeight: 700, color: C.muted, letterSpacing: 2, fontFamily: "'JetBrains Mono', monospace" }}>{s.l}</div>
+                    <div style={{ fontSize: 28, fontWeight: 800, color: s.c, fontFamily: "'Syne', sans-serif", marginTop: 2 }}>{s.v}</div>
                   </div>
                 ))}
               </div>
-              <div style={{ background: "rgba(255,255,255,0.02)", border: `1px solid ${L.border}`, borderRadius: 10, padding: 14 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: L.white, marginBottom: 10 }}>AI Brief Preview</div>
-                <div style={{ marginBottom: 8 }}>
-                  <div style={{ fontSize: 8, fontWeight: 700, color: L.indigo, letterSpacing: 2, fontFamily: "'JetBrains Mono', monospace" }}>WHAT CHANGED</div>
-                  <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 3, lineHeight: 1.5 }}>Writesonic raised Pro from $19 to $29/mo — a 53% increase...</div>
+              {/* two-col content */}
+              <div className="dash-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <div style={{ background: "rgba(255,255,255,0.02)", border: `1px solid ${C.border}`, borderRadius: 12, padding: 16 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: C.white, marginBottom: 12 }}>Recent Changes</div>
+                  {changeTypes.map((c, i) => (
+                    <div key={i} style={{ display: "flex", gap: 10, alignItems: "center", padding: "7px 0", borderBottom: i < changeTypes.length - 1 ? `1px solid rgba(255,255,255,0.04)` : "none" }}>
+                      <div style={{ width: 6, height: 6, borderRadius: "50%", background: c.color, flexShrink: 0 }} />
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: 11, color: "#cbd5e1", fontWeight: 500 }}>{c.example}</div>
+                        <div style={{ fontSize: 9, color: C.muted, fontFamily: "'JetBrains Mono', monospace", marginTop: 1 }}>{c.type} · {c.sig}</div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div style={{ marginBottom: 8 }}>
-                  <div style={{ fontSize: 8, fontWeight: 700, color: L.amber, letterSpacing: 2, fontFamily: "'JetBrains Mono', monospace" }}>WHY IT MATTERS</div>
-                  <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 3, lineHeight: 1.5 }}>Opens a gap in the budget segment. Their churn will spike...</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: 8, fontWeight: 700, color: L.emerald, letterSpacing: 2, fontFamily: "'JetBrains Mono', monospace" }}>WHAT TO DO</div>
-                  <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 3, lineHeight: 1.5 }}>Target "Writesonic alternative" in SEO immediately...</div>
+                <div style={{ background: "rgba(255,255,255,0.02)", border: `1px solid ${C.border}`, borderRadius: 12, padding: 16 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: C.white, marginBottom: 12 }}>AI Brief Preview</div>
+                  {[
+                    { label: "WHAT CHANGED", color: C.indigo, text: "Writesonic raised Pro from $19 to $29/mo — a 53% increase..." },
+                    { label: "WHY IT MATTERS", color: C.amber, text: "Opens a gap in the budget segment. Their churn will spike..." },
+                    { label: "WHAT TO DO", color: C.emerald, text: 'Target "Writesonic alternative" in SEO immediately...' },
+                  ].map((b, i) => (
+                    <div key={i} style={{ marginBottom: i < 2 ? 10 : 0 }}>
+                      <div style={{ fontSize: 8, fontWeight: 700, color: b.color, letterSpacing: 2, fontFamily: "'JetBrains Mono', monospace" }}>{b.label}</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 3, lineHeight: 1.55 }}>{b.text}</div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </Reveal>
 
-      <section id="features" style={{ padding: "80px 24px", position: "relative", zIndex: 1 }}>
-        <div style={{ maxWidth: 1000, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 56 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: L.indigo, letterSpacing: 3, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", marginBottom: 12 }}>FEATURES</div>
-            <h2 style={{ fontSize: 38, fontWeight: 800, color: L.white, letterSpacing: -1 }}>Everything you need to<br />outmaneuver competitors</h2>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
+      {/* ── FEATURES ───────────────────────────────────────────── */}
+      <section id="features" style={{ padding: "80px 24px 100px", position: "relative", zIndex: 1 }}>
+        <div style={{ maxWidth: 1040, margin: "0 auto" }}>
+          <Reveal>
+            <div style={{ textAlign: "center", marginBottom: 60 }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: C.indigo, letterSpacing: 3, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", marginBottom: 14 }}>FEATURES</div>
+              <h2 className="section-h2" style={{ fontSize: 40, fontWeight: 800, fontFamily: "'Syne', sans-serif", color: C.white, letterSpacing: -1 }}>
+                Everything you need to<br />outmaneuver competitors
+              </h2>
+            </div>
+          </Reveal>
+          <div className="grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
             {features.map((f, i) => (
-              <div key={i} className="feature-card" style={{ background: L.surface, border: `1px solid ${L.border}`, borderRadius: 14, padding: 24, cursor: "default" }}>
-                <div style={{ width: 40, height: 40, borderRadius: 10, background: `${f.color}12`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, marginBottom: 14 }}>{f.icon}</div>
-                <h3 style={{ fontSize: 16, fontWeight: 700, color: L.white, marginBottom: 8 }}>{f.title}</h3>
-                <p style={{ fontSize: 13, color: L.muted, lineHeight: 1.7 }}>{f.desc}</p>
-              </div>
+              <Reveal key={i} delay={i * 0.06}>
+                <div className="feat-card" style={{ height: "100%" }}>
+                  <div style={{
+                    width: 44, height: 44, borderRadius: 12,
+                    background: `${f.accent}10`,
+                    border: `1px solid ${f.accent}18`,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    fontSize: 20, marginBottom: 16,
+                  }}>{f.icon}</div>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, fontFamily: "'Syne', sans-serif", color: C.white, marginBottom: 8 }}>{f.title}</h3>
+                  <p style={{ fontSize: 13.5, color: C.text, lineHeight: 1.7 }}>{f.desc}</p>
+                </div>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="how" style={{ padding: "80px 24px", position: "relative", zIndex: 1 }}>
-        <div style={{ maxWidth: 800, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 56 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: L.cyan, letterSpacing: 3, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", marginBottom: 12 }}>HOW IT WORKS</div>
-            <h2 style={{ fontSize: 38, fontWeight: 800, color: L.white, letterSpacing: -1 }}>Three steps to<br />competitive advantage</h2>
-          </div>
-          <div style={{ display: "grid", gap: 20 }}>
+      {/* ── HOW IT WORKS ───────────────────────────────────────── */}
+      <section id="how" style={{ padding: "80px 24px 100px", position: "relative", zIndex: 1 }}>
+        <div style={{ maxWidth: 840, margin: "0 auto" }}>
+          <Reveal>
+            <div style={{ textAlign: "center", marginBottom: 60 }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: C.cyan, letterSpacing: 3, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", marginBottom: 14 }}>HOW IT WORKS</div>
+              <h2 className="section-h2" style={{ fontSize: 40, fontWeight: 800, fontFamily: "'Syne', sans-serif", color: C.white, letterSpacing: -1 }}>
+                Three steps to<br />competitive advantage
+              </h2>
+            </div>
+          </Reveal>
+          <div style={{ display: "grid", gap: 16 }}>
             {[
               { n: "01", title: "Add Your Competitors", desc: "Enter their website, pricing page, and careers page URLs. We track homepage, pricing, careers, docs — up to 4 pages per competitor.", time: "30 seconds" },
-              { n: "02", title: "We Scan Automatically", desc: "Every 12 hours, our scraper visits every tracked page, extracts structured content, and compares it against the last snapshot using 13 change detection algorithms.", time: "Automatic" },
-              { n: "03", title: "Get AI Intelligence Briefs", desc: "When changes are detected, GPT-4 analyzes the significance and writes a strategic brief: What Changed, Why It Matters, What You Should Do, and Threat Level. Delivered to your inbox.", time: "Instant" },
+              { n: "02", title: "We Scan Automatically", desc: "Every 12 hours, our scraper visits every tracked page, extracts structured content, and compares it against the last snapshot with 13 detection algorithms.", time: "Automatic" },
+              { n: "03", title: "Get AI Intelligence", desc: "When changes are detected, GPT-4 writes a strategic brief: What Changed, Why It Matters, What You Should Do, and Threat Level. Delivered to your inbox.", time: "Instant" },
             ].map((s, i) => (
-              <div key={i} style={{ display: "flex", gap: 20, padding: 24, background: L.surface, border: `1px solid ${L.border}`, borderRadius: 14 }}>
-                <div style={{ fontSize: 36, fontWeight: 900, color: "rgba(99,102,241,0.15)", fontFamily: "'JetBrains Mono', monospace", lineHeight: 1, flexShrink: 0, width: 60 }}>{s.n}</div>
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-                    <h3 style={{ fontSize: 18, fontWeight: 700, color: L.white }}>{s.title}</h3>
-                    <span style={{ fontSize: 10, fontWeight: 600, color: L.cyan, background: "rgba(34,211,238,0.08)", padding: "2px 8px", borderRadius: 20, fontFamily: "'JetBrains Mono', monospace" }}>{s.time}</span>
+              <Reveal key={i} delay={i * 0.08}>
+                <div className="step-card">
+                  <div className="step-num" style={{ fontSize: 40, fontWeight: 800, color: "rgba(129,140,248,0.12)", fontFamily: "'Syne', sans-serif", lineHeight: 1, flexShrink: 0, width: 60 }}>{s.n}</div>
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8, flexWrap: "wrap" }}>
+                      <h3 style={{ fontSize: 18, fontWeight: 700, fontFamily: "'Syne', sans-serif", color: C.white }}>{s.title}</h3>
+                      <span style={{ fontSize: 10, fontWeight: 600, color: C.cyan, background: "rgba(34,211,238,0.08)", padding: "3px 10px", borderRadius: 20, fontFamily: "'JetBrains Mono', monospace" }}>{s.time}</span>
+                    </div>
+                    <p style={{ fontSize: 14, color: C.text, lineHeight: 1.7 }}>{s.desc}</p>
                   </div>
-                  <p style={{ fontSize: 14, color: L.muted, lineHeight: 1.7 }}>{s.desc}</p>
                 </div>
-              </div>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
 
-      <section style={{ padding: "80px 24px", position: "relative", zIndex: 1 }}>
-        <div style={{ maxWidth: 800, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 48 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: L.rose, letterSpacing: 3, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", marginBottom: 12 }}>DETECTION</div>
-            <h2 style={{ fontSize: 38, fontWeight: 800, color: L.white, letterSpacing: -1 }}>Every signal, captured</h2>
-            <p style={{ fontSize: 14, color: L.muted, marginTop: 10 }}>13 change types with significance scoring from 0% to 100%</p>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      {/* ── DETECTION GRID ─────────────────────────────────────── */}
+      <section style={{ padding: "80px 24px 100px", position: "relative", zIndex: 1 }}>
+        <div style={{ maxWidth: 840, margin: "0 auto" }}>
+          <Reveal>
+            <div style={{ textAlign: "center", marginBottom: 52 }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: C.rose, letterSpacing: 3, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", marginBottom: 14 }}>DETECTION</div>
+              <h2 className="section-h2" style={{ fontSize: 40, fontWeight: 800, fontFamily: "'Syne', sans-serif", color: C.white, letterSpacing: -1 }}>Every signal, captured</h2>
+              <p style={{ fontSize: 14, color: C.muted, marginTop: 12 }}>13 change types with significance scoring from 0% to 100%</p>
+            </div>
+          </Reveal>
+          <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             {[
               { type: "Pricing Change", sig: 95, cat: "pricing" },
               { type: "Plan Added", sig: 90, cat: "pricing" },
@@ -287,94 +478,116 @@ export default function LandingPage() {
               { type: "Meta Description", sig: 52, cat: "seo" },
               { type: "Content Added", sig: 48, cat: "content" },
             ].map((c, i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", background: L.surface, border: `1px solid ${L.border}`, borderRadius: 8 }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: L.white }}>{c.type}</div>
-                  <div style={{ fontSize: 10, color: L.muted, fontFamily: "'JetBrains Mono', monospace" }}>{c.cat}</div>
+              <Reveal key={i} delay={i * 0.04}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, transition: "border-color 0.25s" }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: C.white }}>{c.type}</div>
+                    <div style={{ fontSize: 10, color: C.muted, fontFamily: "'JetBrains Mono', monospace" }}>{c.cat}</div>
+                  </div>
+                  <div className="sig-bar" style={{ width: 110 }}>
+                    <div className="sig-fill" style={{ width: `${c.sig}%`, background: c.sig >= 80 ? C.rose : c.sig >= 60 ? C.amber : C.emerald }} />
+                  </div>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: c.sig >= 80 ? C.rose : c.sig >= 60 ? C.amber : C.emerald, fontFamily: "'JetBrains Mono', monospace", width: 34, textAlign: "right" }}>{c.sig}%</span>
                 </div>
-                <div style={{ width: 100, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.05)" }}>
-                  <div style={{ width: `${c.sig}%`, height: "100%", borderRadius: 2, background: c.sig >= 80 ? L.rose : c.sig >= 60 ? L.amber : L.emerald }} />
-                </div>
-                <span style={{ fontSize: 12, fontWeight: 700, color: c.sig >= 80 ? L.rose : c.sig >= 60 ? L.amber : L.emerald, fontFamily: "'JetBrains Mono', monospace", width: 32, textAlign: "right" }}>{c.sig}%</span>
-              </div>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="pricing" style={{ padding: "80px 24px", position: "relative", zIndex: 1 }}>
-        <div style={{ maxWidth: 900, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 48 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: L.emerald, letterSpacing: 3, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", marginBottom: 12 }}>PRICING</div>
-            <h2 style={{ fontSize: 38, fontWeight: 800, color: L.white, letterSpacing: -1 }}>Simple, transparent pricing</h2>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
+      {/* ── PRICING ────────────────────────────────────────────── */}
+      <section id="pricing" style={{ padding: "80px 24px 100px", position: "relative", zIndex: 1 }}>
+        <div style={{ maxWidth: 960, margin: "0 auto" }}>
+          <Reveal>
+            <div style={{ textAlign: "center", marginBottom: 52 }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: C.emerald, letterSpacing: 3, textTransform: "uppercase", fontFamily: "'JetBrains Mono', monospace", marginBottom: 14 }}>PRICING</div>
+              <h2 className="section-h2" style={{ fontSize: 40, fontWeight: 800, fontFamily: "'Syne', sans-serif", color: C.white, letterSpacing: -1 }}>Simple, transparent pricing</h2>
+            </div>
+          </Reveal>
+          <div className="grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
             {[
               { name: "Starter", price: "Free", period: "forever", features: ["5 competitors", "Manual scans", "Basic change detection", "Dashboard access"], cta: "Start Free", highlight: false },
               { name: "Pro", price: "$29", period: "/month", features: ["25 competitors", "Auto-scan every 12h", "AI strategic briefs", "Email alerts", "Priority support"], cta: "Start Pro Trial", highlight: true },
               { name: "Team", price: "$79", period: "/month", features: ["Unlimited competitors", "Auto-scan every 6h", "AI briefs + weekly reports", "Slack integration", "API access", "Team dashboard"], cta: "Contact Us", highlight: false },
             ].map((p, i) => (
-              <div key={i} style={{
-                background: p.highlight ? "rgba(99,102,241,0.05)" : L.surface,
-                border: `1px solid ${p.highlight ? "rgba(99,102,241,0.3)" : L.border}`,
-                borderRadius: 14, padding: 28, position: "relative",
-              }}>
-                {p.highlight && <div style={{ position: "absolute", top: -10, left: "50%", transform: "translateX(-50%)", background: L.indigo, color: "#fff", fontSize: 10, fontWeight: 700, padding: "3px 12px", borderRadius: 20, letterSpacing: 1 }}>POPULAR</div>}
-                <div style={{ fontSize: 14, fontWeight: 600, color: L.muted, marginBottom: 8 }}>{p.name}</div>
-                <div style={{ marginBottom: 20 }}>
-                  <span style={{ fontSize: 42, fontWeight: 900, color: L.white }}>{p.price}</span>
-                  <span style={{ fontSize: 14, color: L.muted }}>{p.period}</span>
+              <Reveal key={i} delay={i * 0.08}>
+                <div className={`price-card${p.highlight ? " featured" : ""}`}>
+                  {p.highlight && (
+                    <div style={{
+                      position: "absolute", top: -11, left: "50%", transform: "translateX(-50%)",
+                      background: `linear-gradient(135deg, ${C.indigoBold}, #4f46e5)`,
+                      color: "#fff", fontSize: 10, fontWeight: 700, padding: "4px 14px", borderRadius: 20, letterSpacing: 1,
+                      boxShadow: "0 2px 12px rgba(99,102,241,0.3)",
+                    }}>POPULAR</div>
+                  )}
+                  <div style={{ fontSize: 14, fontWeight: 600, color: C.muted, marginBottom: 10 }}>{p.name}</div>
+                  <div style={{ marginBottom: 24 }}>
+                    <span style={{ fontSize: 46, fontWeight: 800, fontFamily: "'Syne', sans-serif", color: C.white }}>{p.price}</span>
+                    <span style={{ fontSize: 14, color: C.muted, marginLeft: 2 }}>{p.period}</span>
+                  </div>
+                  <div style={{ marginBottom: 28 }}>
+                    {p.features.map((f, j) => (
+                      <div key={j} style={{ display: "flex", gap: 10, alignItems: "center", padding: "7px 0", fontSize: 13.5, color: C.text }}>
+                        <span style={{ color: C.emerald, fontSize: 13, flexShrink: 0 }}>✓</span> {f}
+                      </div>
+                    ))}
+                  </div>
+                  <a href="https://competitor-radar-frontend.vercel.app" target="_blank" rel="noopener"
+                    className={p.highlight ? "cta-primary" : "cta-ghost"}
+                    style={{ display: "block", textAlign: "center", width: "100%", justifyContent: "center", padding: "13px 0" }}>
+                    {p.cta}
+                  </a>
                 </div>
-                <div style={{ marginBottom: 24 }}>
-                  {p.features.map((f, j) => (
-                    <div key={j} style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 0", fontSize: 13, color: L.text }}>
-                      <span style={{ color: L.emerald, fontSize: 12 }}>✓</span> {f}
-                    </div>
-                  ))}
-                </div>
-                <a href="https://competitor-radar-frontend.vercel.app" target="_blank" rel="noopener"
-                  style={{
-                    display: "block", textAlign: "center", padding: "12px 0", borderRadius: 8,
-                    background: p.highlight ? L.indigo : "transparent",
-                    border: p.highlight ? "none" : `1px solid ${L.border}`,
-                    color: p.highlight ? "#fff" : L.text,
-                    fontSize: 14, fontWeight: 600, cursor: "pointer", textDecoration: "none",
-                  }}>{p.cta}</a>
-              </div>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
 
-      <section style={{ padding: "80px 24px 100px", position: "relative", zIndex: 1 }}>
-        <div style={{ maxWidth: 600, margin: "0 auto", textAlign: "center" }}>
-          <h2 style={{ fontSize: 36, fontWeight: 800, color: L.white, letterSpacing: -1, marginBottom: 16 }}>Stop guessing.<br />Start knowing.</h2>
-          <p style={{ fontSize: 15, color: L.muted, marginBottom: 32, lineHeight: 1.7 }}>Join founders who wake up every morning knowing exactly what their competitors changed overnight.</p>
-          {!submitted ? (
-            <div style={{ display: "flex", gap: 10, maxWidth: 440, margin: "0 auto" }}>
-              <input value={email} onChange={e => setEmail(e.target.value)} placeholder="you@startup.com"
-                style={{ flex: 1, padding: "14px 18px", borderRadius: 10, background: "rgba(255,255,255,0.03)", border: `1px solid ${L.border}`, color: L.white, fontSize: 14, fontFamily: "'Outfit', sans-serif", outline: "none" }}
-                onKeyDown={e => { if (e.key === "Enter" && email) setSubmitted(true); }} />
-              <button onClick={() => email && setSubmitted(true)}
-                style={{ padding: "14px 24px", borderRadius: 10, background: `linear-gradient(135deg, ${L.indigo}, #4f46e5)`, color: "#fff", fontSize: 14, fontWeight: 700, border: "none", cursor: "pointer", fontFamily: "'Outfit', sans-serif", whiteSpace: "nowrap" }}>
-                Get Started →
-              </button>
-            </div>
-          ) : (
-            <div style={{ padding: "16px 24px", borderRadius: 10, background: "rgba(52,211,153,0.08)", border: `1px solid rgba(52,211,153,0.2)`, color: L.emerald, fontSize: 15, fontWeight: 600 }}>
-              ✓ You're in! Check your inbox for next steps.
-            </div>
-          )}
-        </div>
+      {/* ── FINAL CTA ──────────────────────────────────────────── */}
+      <section style={{ padding: "80px 24px 120px", position: "relative", zIndex: 1 }}>
+        <Reveal>
+          <div style={{
+            maxWidth: 640, margin: "0 auto", textAlign: "center",
+            padding: "56px 40px", borderRadius: 24,
+            background: "rgba(99,102,241,0.03)", border: `1px solid rgba(99,102,241,0.1)`,
+          }}>
+            <h2 style={{ fontSize: 38, fontWeight: 800, fontFamily: "'Syne', sans-serif", color: C.white, letterSpacing: -1, marginBottom: 16, lineHeight: 1.15 }}>
+              Stop guessing.<br />Start knowing.
+            </h2>
+            <p style={{ fontSize: 15, color: C.text, marginBottom: 36, lineHeight: 1.7 }}>
+              Join founders who wake up every morning knowing exactly what their competitors changed overnight.
+            </p>
+            {!submitted ? (
+              <div className="cta-form" style={{ display: "flex", gap: 10, maxWidth: 460, margin: "0 auto" }}>
+                <input
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder="you@startup.com"
+                  className="input-field"
+                  onKeyDown={e => { if (e.key === "Enter") handleSubmit(); }}
+                />
+                <button onClick={handleSubmit} className="cta-primary" style={{ whiteSpace: "nowrap", flexShrink: 0 }}>
+                  Get Started <span>→</span>
+                </button>
+              </div>
+            ) : (
+              <div style={{ padding: "16px 24px", borderRadius: 12, background: "rgba(52,211,153,0.06)", border: "1px solid rgba(52,211,153,0.18)", color: C.emerald, fontSize: 15, fontWeight: 600 }}>
+                ✓ You're in! Check your inbox for next steps.
+              </div>
+            )}
+          </div>
+        </Reveal>
       </section>
 
-      <footer style={{ padding: "30px 24px", borderTop: `1px solid ${L.border}`, position: "relative", zIndex: 1 }}>
-        <div style={{ maxWidth: 1000, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      {/* ── FOOTER ─────────────────────────────────────────────── */}
+      <footer style={{ padding: "28px 24px", borderTop: `1px solid ${C.border}`, position: "relative", zIndex: 1 }}>
+        <div className="footer-inner" style={{ maxWidth: 1040, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 14 }}>🎯</span>
-            <span style={{ fontSize: 13, fontWeight: 700, color: L.muted }}>CompetitorRadar</span>
+            <span style={{ fontSize: 13, fontWeight: 700, fontFamily: "'Syne', sans-serif", color: C.muted }}>CompetitorRadar</span>
           </div>
-          <div style={{ fontSize: 11, color: L.muted }}>Built by Abhishek R.</div>
+          <div style={{ fontSize: 11, color: C.muted }}>Built by Abhishek R.</div>
         </div>
       </footer>
     </div>
